@@ -1,0 +1,286 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LoaderCircle } from 'lucide-react';
+import { api } from './api';
+import { useSocket } from './hooks/useSocket';
+import { useInterfaceAnimations } from './hooks/useInterfaceAnimations';
+import type {
+  AppSnapshot,
+  AudioFormat,
+  DownloadJob,
+  DownloadMode,
+  HistoryItem,
+  MediaMetadata,
+  Settings,
+  SystemMetrics,
+  ToastMessage,
+  ToolHealth
+} from './types';
+import { BackgroundFX } from './components/BackgroundFX';
+import { TopBar } from './components/TopBar';
+import { LeftSidebar } from './components/LeftSidebar';
+import { Hero } from './components/Hero';
+import { MediaCard } from './components/MediaCard';
+import { DownloadPanel } from './components/DownloadPanel';
+import { SettingsPanel } from './components/SettingsPanel';
+import { StatusBar } from './components/StatusBar';
+import { Toasts } from './components/Toasts';
+
+const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+export default function App() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toastSequence = useRef(0);
+  const [booted, setBooted] = useState(false);
+  const [jobs, setJobs] = useState<DownloadJob[]>([]);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [health, setHealth] = useState<ToolHealth | null>(null);
+  const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [cpuHistory, setCpuHistory] = useState<number[]>([0]);
+  const [speedHistory, setSpeedHistory] = useState<number[]>([0]);
+  const [url, setUrl] = useState('');
+  const [metadata, setMetadata] = useState<MediaMetadata | null>(null);
+  const [mode, setMode] = useState<DownloadMode>('video');
+  const [quality, setQuality] = useState<number | 'best'>(1080);
+  const [audioFormat, setAudioFormat] = useState<AudioFormat>('mp3');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [queuing, setQueuing] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useInterfaceAnimations(rootRef);
+
+  const pushToast = useCallback((title: string, detail = '', kind: ToastMessage['kind'] = 'info') => {
+    const id = ++toastSequence.current;
+    setToasts(current => [...current, { id, title, detail, kind }].slice(-4));
+    window.setTimeout(() => setToasts(current => current.filter(item => item.id !== id)), 5_500);
+  }, []);
+
+  const applyMetrics = useCallback((next: SystemMetrics) => {
+    setMetrics(next);
+    setCpuHistory(values => [...values, next.cpuPercent].slice(-45));
+    setSpeedHistory(values => [...values, next.activeSpeedBytesPerSecond].slice(-45));
+  }, []);
+
+  const applySnapshot = useCallback((snapshot: AppSnapshot) => {
+    setJobs(snapshot.jobs);
+    setHistory(snapshot.history);
+    setSettings(snapshot.settings);
+    setHealth(snapshot.health);
+    applyMetrics(snapshot.metrics);
+    setBooted(true);
+  }, [applyMetrics]);
+
+  const socketState = useSocket((type, payload) => {
+    if (type === 'snapshot') applySnapshot(payload as AppSnapshot);
+    else if (type === 'jobs') setJobs(payload as DownloadJob[]);
+    else if (type === 'history') setHistory(payload as HistoryItem[]);
+    else if (type === 'settings') setSettings(payload as Settings);
+    else if (type === 'health') setHealth(payload as ToolHealth);
+    else if (type === 'metrics') applyMetrics(payload as SystemMetrics);
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 8 && !cancelled; attempt += 1) {
+        try {
+          const snapshot = await api.bootstrap();
+          if (!cancelled) applySnapshot(snapshot);
+          return;
+        } catch (error) {
+          lastError = error;
+          await pause(450 + attempt * 180);
+        }
+      }
+      if (!cancelled) {
+        setBooted(true);
+        pushToast('Local service is not responding', lastError instanceof Error ? lastError.message : 'Start the AniDL server with npm run dev.', 'error');
+      }
+    };
+    void load();
+    return () => { cancelled = true; };
+  }, [applySnapshot, pushToast]);
+
+  const selectedJob = useMemo(() => {
+    const priority = ['downloading', 'processing', 'paused', 'queued'];
+    for (const status of priority) {
+      const found = jobs.find(job => job.status === status);
+      if (found) return found;
+    }
+    return jobs.find(job => job.status === 'failed') ?? jobs.find(job => job.status === 'completed') ?? null;
+  }, [jobs]);
+
+  const analyze = async () => {
+    if (!url.trim() || analyzing) return;
+    setAnalyzing(true);
+    try {
+      const result = await api.analyze(url);
+      setMetadata(result);
+      setUrl(result.url);
+      const exact1080 = result.qualities.find(item => item.height === 1080);
+      const bestUnder1080 = result.qualities.filter(item => item.height <= 1080).at(-1);
+      const fallback = result.qualities.at(-1);
+      setQuality(exact1080?.height ?? bestUnder1080?.height ?? fallback?.height ?? 'best');
+      pushToast('Video analyzed', `${result.qualities.length} video qualities found.`, 'success');
+    } catch (error) {
+      pushToast('Could not analyze that link', error instanceof Error ? error.message : String(error), 'error');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const pasteUrl = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) throw new Error('Your clipboard is empty.');
+      setUrl(text.trim());
+      pushToast('Link pasted', 'Press Analyze when you are ready.', 'info');
+    } catch (error) {
+      pushToast('Clipboard access was blocked', error instanceof Error ? error.message : 'Paste the link manually.', 'error');
+    }
+  };
+
+  const startDownload = async () => {
+    if (!metadata || queuing) return;
+    setQueuing(true);
+    try {
+      const job = await api.download({ url: metadata.url, mode, quality, audioFormat });
+      setJobs(current => [job, ...current.filter(item => item.id !== job.id)]);
+      pushToast('Added to the download queue', job.title, 'success');
+    } catch (error) {
+      pushToast('Download could not start', error instanceof Error ? error.message : String(error), 'error');
+    } finally {
+      setQueuing(false);
+    }
+  };
+
+  const runJobAction = async (action: 'pause' | 'resume' | 'cancel', id: string) => {
+    try {
+      const updated = await api[action](id);
+      setJobs(current => current.map(job => job.id === id ? updated : job));
+    } catch (error) {
+      pushToast(`Could not ${action} the download`, error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  const updateSettings = async (patch: Partial<Settings>) => {
+    try {
+      const updated = await api.updateSettings(patch);
+      setSettings(updated);
+    } catch (error) {
+      pushToast('Settings were not saved', error instanceof Error ? error.message : String(error), 'error');
+      throw error;
+    }
+  };
+
+  const clearFinished = async () => {
+    try {
+      await api.clearFinished();
+      setJobs(current => current.filter(job => !['completed', 'failed', 'cancelled'].includes(job.status)));
+    } catch (error) {
+      pushToast('Could not clear the queue', error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  const clearHistory = async () => {
+    try {
+      await api.clearHistory();
+      setHistory([]);
+      pushToast('History cleared', '', 'success');
+    } catch (error) {
+      pushToast('Could not clear history', error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  const openDownloads = async () => {
+    try { await api.openDownloads(); }
+    catch (error) { pushToast('Could not open the folder', error instanceof Error ? error.message : String(error), 'error'); }
+  };
+
+  const openFile = async (filePath: string) => {
+    try { await api.openFile(filePath); }
+    catch (error) { pushToast('Could not reveal the file', error instanceof Error ? error.message : String(error), 'error'); }
+  };
+
+  const openLogs = async () => {
+    try { await api.openLogs(); }
+    catch (error) { pushToast('Could not open the logs', error instanceof Error ? error.message : String(error), 'error'); }
+  };
+
+  const refreshHealth = async () => {
+    try {
+      const result = await api.health(true);
+      setHealth(result);
+      pushToast(result.ready ? 'Local tools are ready' : 'Setup still required', result.message, result.ready ? 'success' : 'error');
+    } catch (error) {
+      pushToast('Health check failed', error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  return (
+    <div ref={rootRef} className={`app-root ${booted ? 'is-booted' : 'is-booting'}`}>
+      <BackgroundFX />
+      <TopBar health={health} settings={settings} socketState={socketState} onToggleSettings={() => setSettingsOpen(value => !value)} />
+
+      <div className="app-layout">
+        <LeftSidebar
+          jobs={jobs}
+          history={history}
+          onClearFinished={() => void clearFinished()}
+          onClearHistory={() => void clearHistory()}
+          onOpenFile={filePath => void openFile(filePath)}
+        />
+
+        <main className="workspace">
+          <Hero
+            url={url}
+            analyzing={analyzing}
+            ready={Boolean(health?.ready)}
+            onUrlChange={setUrl}
+            onAnalyze={() => void analyze()}
+            onPaste={() => void pasteUrl()}
+          />
+          <MediaCard
+            metadata={metadata}
+            mode={mode}
+            quality={quality}
+            audioFormat={audioFormat}
+            downloading={queuing}
+            toolsReady={Boolean(health?.ready)}
+            onModeChange={setMode}
+            onQualityChange={setQuality}
+            onAudioFormatChange={setAudioFormat}
+            onDownload={() => void startDownload()}
+          />
+          <DownloadPanel
+            job={selectedJob}
+            onPause={id => void runJobAction('pause', id)}
+            onResume={id => void runJobAction('resume', id)}
+            onCancel={id => void runJobAction('cancel', id)}
+          />
+        </main>
+
+        <SettingsPanel
+          settings={settings}
+          health={health}
+          mobileOpen={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          onUpdate={updateSettings}
+          onOpenFolder={() => void openDownloads()}
+          onOpenLogs={() => void openLogs()}
+          onRefreshHealth={() => void refreshHealth()}
+        />
+      </div>
+
+      <StatusBar metrics={metrics} health={health} socketState={socketState} cpuHistory={cpuHistory} speedHistory={speedHistory} />
+      <Toasts toasts={toasts} onDismiss={id => setToasts(current => current.filter(item => item.id !== id))} />
+
+      {!booted && (
+        <div className="boot-overlay"><LoaderCircle className="spin" size={28} /><strong>Starting AniDL</strong><span>Connecting to the local download engine…</span></div>
+      )}
+      {settingsOpen && <button type="button" className="settings-scrim" onClick={() => setSettingsOpen(false)} aria-label="Close settings" />}
+    </div>
+  );
+}

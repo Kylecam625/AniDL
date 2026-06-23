@@ -1,0 +1,18 @@
+ANIDL LOCAL — QUICK START
+
+Requires Node.js 22.12 or newer.
+
+macOS:  double-click start.command
+Windows: double-click start.bat
+Linux:  run ./start.sh
+
+The first launch installs dependencies and yt-dlp, builds the app, and opens:
+http://127.0.0.1:4318
+
+Downloads are saved to ~/Downloads/AniDL by default.
+Keep the terminal window open. Press Ctrl+C to stop AniDL.
+
+Update yt-dlp after YouTube changes:
+npm run update:tools
+
+Only download media you own or have permission to save.

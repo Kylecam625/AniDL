@@ -1,0 +1,47 @@
+{
+  "name": "anidl-local",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A beautiful, local-only YouTube downloader powered by yt-dlp, FFmpeg, React, Vite, and Anime.js 4.5.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "setup": "node scripts/install-tools.mjs",
+    "update:tools": "node scripts/install-tools.mjs --force",
+    "dev": "concurrently -k -n api,ui -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "tsx watch server/src/index.ts",
+    "dev:client": "vite --config client/vite.config.ts",
+    "build": "vite build --config client/vite.config.ts && tsc -p server/tsconfig.json",
+    "start": "node dist/server/index.js --open",
+    "typecheck": "tsc -p client/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "check": "npm run typecheck && npm run build",
+    "start:no-open": "node dist/server/index.js"
+  },
+  "dependencies": {
+    "animejs": "4.5.0",
+    "compression": "1.8.1",
+    "express": "5.2.1",
+    "lucide-react": "1.21.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "ws": "8.21.0"
+  },
+  "optionalDependencies": {
+    "ffmpeg-static": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/compression": "1.8.1",
+    "@types/express": "5.0.6",
+    "@types/node": "26.0.0",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@types/ws": "8.18.1",
+    "@vitejs/plugin-react": "6.0.2",
+    "concurrently": "10.0.3",
+    "tsx": "4.22.4",
+    "typescript": "6.0.3",
+    "vite": "8.0.16"
+  }
+}
