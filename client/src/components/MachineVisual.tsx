@@ -1,53 +1,113 @@
-export function MachineVisual() {
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { animate, createScope, svg } from 'animejs';
+import { AlertTriangle, Check, Download, Link2, Pause, RadioTower, ScanSearch } from 'lucide-react';
+import type { DownloadMode } from '../types';
+import type { VisualState } from '../app/deriveVisualState';
+
+interface TransmissionCoreProps {
+  visualState: VisualState;
+  mode: DownloadMode;
+  progress?: number;
+  activity?: number;
+  reducedMotion: boolean;
+}
+
+function StateGlyph({ visualState }: { visualState: VisualState }) {
+  if (visualState === 'analyzing') return <ScanSearch size={34} />;
+  if (visualState === 'downloading' || visualState === 'queued' || visualState === 'ready') return <Download size={34} />;
+  if (visualState === 'processing') return <RadioTower size={34} />;
+  if (visualState === 'paused') return <Pause size={34} fill="currentColor" />;
+  if (visualState === 'completed') return <Check size={36} />;
+  if (visualState === 'failed') return <AlertTriangle size={34} />;
+  return <Link2 size={34} />;
+}
+
+export function TransmissionCore({ visualState, mode, progress = 0, activity = 0.25, reducedMotion }: TransmissionCoreProps) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const clampedProgress = Math.max(0, Math.min(100, progress));
+  const normalizedActivity = Math.max(0.15, Math.min(1, activity));
+  const circumference = 2 * Math.PI * 78;
+  const dashOffset = circumference * (1 - clampedProgress / 100);
+
+  useEffect(() => {
+    if (!rootRef.current || reducedMotion) return;
+    const scope = createScope({ root: rootRef }).add(() => {
+      animate('.core-ring-a', {
+        rotate: visualState === 'paused' ? 0 : 360,
+        duration: visualState === 'analyzing' ? 5_500 : 13_000,
+        loop: true,
+        ease: 'linear'
+      });
+      animate('.core-ring-b', {
+        rotate: visualState === 'paused' ? 0 : -360,
+        duration: visualState === 'analyzing' ? 4_200 : 18_000,
+        loop: true,
+        ease: 'linear'
+      });
+      if (visualState === 'analyzing' || visualState === 'downloading' || visualState === 'processing') {
+        const drawables = svg.createDrawable('.core-flow-path');
+        animate(drawables, { draw: ['0 0', '0 1'], duration: 950, ease: 'inOutQuad' });
+        animate('.core-packet', {
+          opacity: [0, 1, 0],
+          translateX: [-64, 64],
+          duration: visualState === 'downloading' ? 1_100 : 1_650,
+          delay: (_target: unknown, index = 0) => index * 240,
+          loop: true,
+          ease: 'inOutSine'
+        });
+      }
+      if (visualState === 'completed' || visualState === 'failed') {
+        animate('.core-burst', { scale: [0.65, 1.22, 1], opacity: [0, 0.8, 0], duration: 820, ease: 'out(3)' });
+      }
+    });
+    return () => scope.revert();
+  }, [reducedMotion, visualState]);
+
   return (
-    <div className="machine-visual machine-float" aria-hidden="true">
-      <svg viewBox="0 0 560 250" fill="none">
+    <div
+      ref={rootRef}
+      className={`transmission-core state-${visualState} mode-${mode}`}
+      style={{ '--core-progress-offset': dashOffset, '--core-activity': normalizedActivity } as CSSProperties}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 360 360" fill="none">
         <defs>
-          <linearGradient id="machineStroke" x1="80" y1="40" x2="470" y2="220" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#aeb8ca" stopOpacity="0.92" />
-            <stop offset="0.55" stopColor="#ff3a55" stopOpacity="0.95" />
-            <stop offset="1" stopColor="#48d9e6" stopOpacity="0.65" />
+          <linearGradient id="coreStroke" x1="80" y1="54" x2="278" y2="314" gradientUnits="userSpaceOnUse">
+            <stop stopColor="var(--core-cyan)" />
+            <stop offset=".5" stopColor="var(--core-accent)" />
+            <stop offset="1" stopColor="var(--core-success)" />
           </linearGradient>
-          <radialGradient id="coreGlow" cx="0" cy="0" r="1" gradientTransform="translate(339 144) rotate(90) scale(74)">
-            <stop stopColor="#ff405c" stopOpacity="0.54" />
-            <stop offset="1" stopColor="#ff405c" stopOpacity="0" />
-          </radialGradient>
-          <filter id="softGlow" x="-80%" y="-80%" width="260%" height="260%">
+          <filter id="coreGlow" x="-60%" y="-60%" width="220%" height="220%">
             <feGaussianBlur stdDeviation="7" result="blur" />
             <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
         </defs>
-        <ellipse cx="339" cy="144" rx="89" ry="78" fill="url(#coreGlow)" />
-        <g transform="rotate(-29 300 130)" stroke="url(#machineStroke)" strokeWidth="2">
-          <g className="rotor-ring" style={{ transformOrigin: '328px 130px' }}>
-            <circle cx="328" cy="130" r="65" strokeDasharray="7 9" opacity="0.72" />
-            <circle cx="328" cy="130" r="54" strokeDasharray="34 8 5 8" opacity="0.88" />
-            {Array.from({ length: 12 }, (_, index) => {
-              const angle = index * 30 * Math.PI / 180;
-              const x1 = 328 + Math.cos(angle) * 47;
-              const y1 = 130 + Math.sin(angle) * 47;
-              const x2 = 328 + Math.cos(angle) * 69;
-              const y2 = 130 + Math.sin(angle) * 69;
-              return <line key={index} x1={x1} y1={y1} x2={x2} y2={y2} opacity="0.75" />;
-            })}
-          </g>
-          <g className="rotor-core" style={{ transformOrigin: '328px 130px' }}>
-            <circle cx="328" cy="130" r="38" />
-            <circle cx="328" cy="130" r="27" strokeDasharray="8 5" />
-            <path d="M305 130H351M328 107V153M312 114L344 146M344 114L312 146" opacity="0.65" />
-          </g>
-          <path d="M60 105H238L267 77H294" />
-          <path d="M60 155H238L268 184H301" />
-          <rect x="205" y="89" width="63" height="83" rx="17" />
-          <path d="M216 95V166M228 92V170M241 91V171M254 94V168" opacity="0.6" />
-          <path d="M371 106H432L477 130L432 154H371" />
-          <path d="M390 116H430L455 130L430 144H390" opacity="0.66" />
-          <circle cx="328" cy="130" r="12" fill="#070a10" filter="url(#softGlow)" />
-          <circle cx="328" cy="130" r="6" fill="#ff3a55" stroke="none" filter="url(#softGlow)" />
+        <circle className="core-halo" cx="180" cy="180" r="122" />
+        <g className="core-ring-a" style={{ transformOrigin: '180px 180px' }}>
+          <circle cx="180" cy="180" r="116" strokeDasharray="10 14" />
+          <path d="M180 64A116 116 0 0 1 296 180" />
+          <path d="M180 296A116 116 0 0 1 64 180" />
         </g>
-        <path className="circuit-draw" d="M18 208H156L188 176H245" stroke="#42dce7" strokeOpacity="0.38" strokeWidth="1.5" />
-        <path className="circuit-draw" d="M418 51H485L515 81H556" stroke="#ff3a55" strokeOpacity="0.45" strokeWidth="1.5" />
+        <g className="core-ring-b" style={{ transformOrigin: '180px 180px' }}>
+          <circle cx="180" cy="180" r="92" strokeDasharray="44 14 8 14" />
+          {Array.from({ length: 16 }, (_, index) => {
+            const angle = index * 22.5;
+            return <line key={index} x1="180" y1="76" x2="180" y2={index % 4 === 0 ? 88 : 84} transform={`rotate(${angle} 180 180)`} />;
+          })}
+        </g>
+        <circle className="core-track" cx="180" cy="180" r="78" />
+        <circle className="core-progress" cx="180" cy="180" r="78" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
+        <path className="core-flow-path" d="M42 180H112C132 180 138 138 180 138C222 138 228 180 248 180H318" />
+        <path className="core-flow-path core-flow-path-secondary" d="M84 246H132C152 246 154 212 180 212C206 212 208 246 228 246H276" />
+        <circle className="core-packet packet-one" cx="146" cy="138" r="5" />
+        <circle className="core-packet packet-two" cx="214" cy="212" r="4" />
+        <circle className="core-burst" cx="180" cy="180" r="64" />
       </svg>
+      <div className="core-glyph"><StateGlyph visualState={visualState} /></div>
+      <div className="core-label">
+        <strong>{visualState === 'idle' ? 'LINK READY' : visualState.toUpperCase()}</strong>
+        <span>{mode === 'audio' ? 'AUDIO STREAM' : 'VIDEO STREAM'}</span>
+      </div>
     </div>
   );
 }

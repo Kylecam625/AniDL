@@ -14,7 +14,7 @@
     "dev:server": "tsx watch server/src/index.ts",
     "dev:client": "vite --config client/vite.config.ts",
     "build": "vite build --config client/vite.config.ts && tsc -p server/tsconfig.json",
-    "test": "node --import tsx --test \"server/src/**/*.test.ts\"",
+    "test": "node --import tsx --test \"server/src/**/*.test.ts\" \"client/src/**/*.test.ts\"",
     "start": "node dist/server/index.js --open",
     "typecheck": "tsc -p client/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "check": "npm run test && npm run typecheck && npm run build",

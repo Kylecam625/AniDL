@@ -5,9 +5,11 @@ interface MediaThumbProps {
   src?: string | null;
   alt: string;
   className?: string;
+  loading?: 'eager' | 'lazy';
+  priority?: boolean;
 }
 
-export function MediaThumb({ src, alt, className = '' }: MediaThumbProps) {
+export function MediaThumb({ src, alt, className = '', loading = 'lazy', priority = false }: MediaThumbProps) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -23,5 +25,15 @@ export function MediaThumb({ src, alt, className = '' }: MediaThumbProps) {
       </div>
     );
   }
-  return <img className={`media-thumb ${className}`} src={src} alt={alt} onError={() => setFailed(true)} />;
+  return (
+    <img
+      className={`media-thumb ${className}`}
+      src={src}
+      alt={alt}
+      loading={loading}
+      decoding="async"
+      fetchPriority={priority ? 'high' : 'auto'}
+      onError={() => setFailed(true)}
+    />
+  );
 }

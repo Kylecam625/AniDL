@@ -1,35 +1,32 @@
-export function BackgroundFX() {
+import type { EffectsLevel } from '../app/uiPreferences';
+import type { VisualState } from '../app/deriveVisualState';
+
+interface BackgroundFXProps {
+  visualState: VisualState;
+  effectsLevel: EffectsLevel;
+  reducedMotion: boolean;
+}
+
+export function BackgroundFX({ visualState, effectsLevel, reducedMotion }: BackgroundFXProps) {
+  const particleCount = reducedMotion || effectsLevel === 'off' ? 0 : effectsLevel === 'high' ? 8 : 4;
   return (
-    <div className="background-fx" aria-hidden="true">
-      <div className="ambient-glow ambient-glow-red" />
-      <div className="ambient-glow ambient-glow-cyan" />
+    <div className="background-fx" data-state={visualState} data-effects={effectsLevel} aria-hidden="true">
       <div className="noise-layer" />
       <div className="grid-layer" />
-      <svg className="circuit-field circuit-field-left" viewBox="0 0 520 320" fill="none">
-        <path className="circuit-draw" d="M0 72H125L162 35H284" />
-        <path className="circuit-draw" d="M0 178H72L103 147H242L273 116H408" />
-        <path className="circuit-draw" d="M34 300V244L88 190" />
-        <path className="circuit-draw" d="M326 0V48L288 86" />
-        <circle cx="162" cy="35" r="4" />
-        <circle cx="273" cy="116" r="4" />
-        <circle cx="88" cy="190" r="4" />
+      <div className="vignette-layer" />
+      <div className="state-glow state-glow-primary" />
+      <div className="state-glow state-glow-secondary" />
+      <svg className="circuit-cluster" viewBox="0 0 620 360" fill="none">
+        <path d="M42 188H154L194 148H298" />
+        <path d="M298 148H390L430 108H578" />
+        <path d="M92 250H212L248 286H398" />
+        <path d="M360 62V114L326 148" />
+        <circle cx="194" cy="148" r="4" />
+        <circle cx="430" cy="108" r="4" />
+        <circle cx="248" cy="286" r="4" />
       </svg>
-      <svg className="circuit-field circuit-field-right" viewBox="0 0 620 360" fill="none">
-        <path className="circuit-draw" d="M620 44H455L414 85H302" />
-        <path className="circuit-draw" d="M620 206H516L478 168H365L327 130H194" />
-        <path className="circuit-draw" d="M588 330V272L539 223" />
-        <path className="circuit-draw" d="M236 360V296L277 255" />
-        <circle cx="414" cy="85" r="4" />
-        <circle cx="478" cy="168" r="4" />
-        <circle cx="277" cy="255" r="4" />
-      </svg>
-      <div className="streak-field">
-        {Array.from({ length: 8 }, (_, index) => (
-          <span key={index} className={`energy-streak streak-${index + 1}`} />
-        ))}
-      </div>
       <div className="particle-field">
-        {Array.from({ length: 18 }, (_, index) => (
+        {Array.from({ length: particleCount }, (_, index) => (
           <span key={index} className={`ambient-particle particle-${index + 1}`} />
         ))}
       </div>
