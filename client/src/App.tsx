@@ -13,7 +13,8 @@ import type {
   Settings,
   SystemMetrics,
   ToastMessage,
-  ToolHealth
+  ToolHealth,
+  VideoFormat
 } from './types';
 import { BackgroundFX } from './components/BackgroundFX';
 import { TopBar } from './components/TopBar';
@@ -42,6 +43,7 @@ export default function App() {
   const [metadata, setMetadata] = useState<MediaMetadata | null>(null);
   const [mode, setMode] = useState<DownloadMode>('video');
   const [quality, setQuality] = useState<number | 'best'>(1080);
+  const [videoFormat, setVideoFormat] = useState<VideoFormat>('mp4');
   const [audioFormat, setAudioFormat] = useState<AudioFormat>('mp3');
   const [analyzing, setAnalyzing] = useState(false);
   const [queuing, setQueuing] = useState(false);
@@ -146,7 +148,7 @@ export default function App() {
     if (!metadata || queuing) return;
     setQueuing(true);
     try {
-      const job = await api.download({ url: metadata.url, mode, quality, audioFormat });
+      const job = await api.download({ url: metadata.url, mode, quality, videoFormat, audioFormat });
       setJobs(current => [job, ...current.filter(item => item.id !== job.id)]);
       pushToast('Added to the download queue', job.title, 'success');
     } catch (error) {
@@ -246,11 +248,13 @@ export default function App() {
             metadata={metadata}
             mode={mode}
             quality={quality}
+            videoFormat={videoFormat}
             audioFormat={audioFormat}
             downloading={queuing}
             toolsReady={Boolean(health?.ready)}
             onModeChange={setMode}
             onQualityChange={setQuality}
+            onVideoFormatChange={setVideoFormat}
             onAudioFormatChange={setAudioFormat}
             onDownload={() => void startDownload()}
           />

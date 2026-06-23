@@ -3,6 +3,7 @@ import { animate } from 'animejs';
 import { AlertTriangle, CheckCircle2, Clock3, Download, Gauge, LoaderCircle, Pause, Play, XCircle } from 'lucide-react';
 import type { DownloadJob } from '../types';
 import { formatBytes, formatEta, formatSpeed, qualityLabel } from '../format';
+import { outputFormatLabel } from '../output-formats';
 import { Sparkline } from './Sparkline';
 
 interface DownloadPanelProps {
@@ -18,7 +19,10 @@ const circumference = 2 * Math.PI * radius;
 function statusCopy(job: DownloadJob | null): { label: string; detail: string } {
   if (!job) return { label: 'Engine standing by', detail: 'Your next download will appear here.' };
   if (job.status === 'queued') return { label: 'Queued and ready', detail: 'Waiting for the current job to finish.' };
-  if (job.status === 'downloading') return { label: 'Downloading', detail: `${qualityLabel(job.quality)} ${job.mode === 'audio' ? job.audioFormat.toUpperCase() : 'MP4'}` };
+  if (job.status === 'downloading') {
+    const fileType = outputFormatLabel(job.mode, job.videoFormat, job.audioFormat);
+    return { label: 'Downloading', detail: job.mode === 'audio' ? fileType : `${qualityLabel(job.quality)} ${fileType}` };
+  }
   if (job.status === 'processing') return { label: 'Merging and finishing', detail: 'FFmpeg is preparing the final file.' };
   if (job.status === 'paused') return { label: 'Download paused', detail: 'Resume whenever you are ready.' };
   if (job.status === 'completed') return { label: 'Download complete', detail: 'The file is ready in your download folder.' };

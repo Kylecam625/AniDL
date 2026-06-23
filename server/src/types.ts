@@ -1,6 +1,7 @@
 export type DownloadMode = 'video' | 'audio';
 export type JobStatus = 'queued' | 'downloading' | 'processing' | 'paused' | 'completed' | 'failed' | 'cancelled';
-export type AudioFormat = 'mp3' | 'm4a' | 'opus';
+export type VideoFormat = 'mp4' | 'mov' | 'mkv' | 'webm';
+export type AudioFormat = 'mp3' | 'm4a' | 'aac' | 'alac' | 'flac' | 'wav' | 'opus';
 
 export interface QualityOption {
   height: number;
@@ -30,6 +31,7 @@ export interface DownloadRequest {
   url: string;
   mode: DownloadMode;
   quality: number | 'best';
+  videoFormat: VideoFormat;
   audioFormat: AudioFormat;
 }
 
@@ -42,6 +44,7 @@ export interface DownloadJob {
   thumbnail: string;
   mode: DownloadMode;
   quality: number | 'best';
+  videoFormat: VideoFormat;
   audioFormat: AudioFormat;
   status: JobStatus;
   progress: number;
@@ -65,6 +68,7 @@ export interface HistoryItem {
   thumbnail: string;
   mode: DownloadMode;
   quality: number | 'best';
+  videoFormat: VideoFormat;
   audioFormat: AudioFormat;
   filePath: string;
   bytes: number | null;

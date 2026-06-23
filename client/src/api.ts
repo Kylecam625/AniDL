@@ -1,4 +1,4 @@
-import type { AppSnapshot, AudioFormat, DownloadJob, DownloadMode, MediaMetadata, Settings, ToolHealth } from './types';
+import type { AppSnapshot, AudioFormat, DownloadJob, DownloadMode, MediaMetadata, Settings, ToolHealth, VideoFormat } from './types';
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
@@ -28,7 +28,7 @@ export const api = {
     method: 'POST',
     body: JSON.stringify({ url, force })
   }),
-  download: (payload: { url: string; mode: DownloadMode; quality: number | 'best'; audioFormat: AudioFormat }) =>
+  download: (payload: { url: string; mode: DownloadMode; quality: number | 'best'; videoFormat: VideoFormat; audioFormat: AudioFormat }) =>
     request<DownloadJob>('/api/downloads', { method: 'POST', body: JSON.stringify(payload) }),
   pause: (id: string) => request<DownloadJob>(`/api/downloads/${id}/pause`, { method: 'POST' }),
   resume: (id: string) => request<DownloadJob>(`/api/downloads/${id}/resume`, { method: 'POST' }),

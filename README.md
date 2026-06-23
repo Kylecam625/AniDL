@@ -7,8 +7,8 @@ A fast, polished YouTube download dashboard that runs entirely on your own compu
 ## Highlights
 
 - Analyze a YouTube link before downloading.
-- Choose MP4 video quality from the formats actually available for that video.
-- Export audio as MP3, M4A, or Opus.
+- Choose video quality and output as MP4, MOV, MKV, or WebM.
+- Export audio as MP3, M4A, AAC, ALAC, FLAC, WAV, or Opus.
 - Live progress, speed, ETA, queue, history, and system activity.
 - Pause and resume on macOS/Linux; cancel on every supported platform.
 - Adjustable parallel fragment connections for fast DASH/HLS downloads.

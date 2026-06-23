@@ -2,6 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { HistoryItem, Settings } from './types.js';
 import { HISTORY_FILE, SETTINGS_FILE } from './paths.js';
+import { normalizeAudioFormat, normalizeVideoFormat } from './output-formats.js';
 import { readJson, writeJsonAtomic } from './utils.js';
 
 const DEFAULT_SETTINGS: Settings = {
@@ -21,7 +22,11 @@ export class AppStore {
     this.settings = this.normalizeSettings({ ...DEFAULT_SETTINGS, ...loadedSettings });
     this.history = await readJson<HistoryItem[]>(HISTORY_FILE, []);
     if (!Array.isArray(this.history)) this.history = [];
-    this.history = this.history.slice(0, 100);
+    this.history = this.history.slice(0, 100).map(item => ({
+      ...item,
+      videoFormat: normalizeVideoFormat(item.videoFormat),
+      audioFormat: normalizeAudioFormat(item.audioFormat)
+    }));
   }
 
   normalizeSettings(value: Partial<Settings>): Settings {

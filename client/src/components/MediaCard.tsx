@@ -1,19 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { animate } from 'animejs';
 import { BadgeCheck, CalendarDays, Download, Headphones, LoaderCircle, Music2, Play, Video, WandSparkles } from 'lucide-react';
-import type { AudioFormat, DownloadMode, MediaMetadata } from '../types';
+import type { AudioFormat, DownloadMode, MediaMetadata, VideoFormat } from '../types';
 import { compactNumber, formatBytes, formatDuration } from '../format';
+import { AUDIO_FORMAT_OPTIONS, VIDEO_FORMAT_OPTIONS } from '../output-formats';
 import { MediaThumb } from './MediaThumb';
 
 interface MediaCardProps {
   metadata: MediaMetadata | null;
   mode: DownloadMode;
   quality: number | 'best';
+  videoFormat: VideoFormat;
   audioFormat: AudioFormat;
   downloading: boolean;
   toolsReady: boolean;
   onModeChange: (mode: DownloadMode) => void;
   onQualityChange: (quality: number | 'best') => void;
+  onVideoFormatChange: (format: VideoFormat) => void;
   onAudioFormatChange: (format: AudioFormat) => void;
   onDownload: () => void;
 }
@@ -22,11 +25,13 @@ export function MediaCard({
   metadata,
   mode,
   quality,
+  videoFormat,
   audioFormat,
   downloading,
   toolsReady,
   onModeChange,
   onQualityChange,
+  onVideoFormatChange,
   onAudioFormatChange,
   onDownload
 }: MediaCardProps) {
@@ -48,6 +53,8 @@ export function MediaCard({
     : quality === 'best'
       ? metadata?.qualities.at(-1)?.estimatedBytes
       : metadata?.qualities.find(item => item.height === quality)?.estimatedBytes;
+  const selectedVideoFormat = VIDEO_FORMAT_OPTIONS.find(option => option.value === videoFormat) ?? VIDEO_FORMAT_OPTIONS[0];
+  const selectedAudioFormat = AUDIO_FORMAT_OPTIONS.find(option => option.value === audioFormat) ?? AUDIO_FORMAT_OPTIONS[0];
 
   return (
     <section ref={cardRef} className={`main-card media-card ${metadata ? 'has-media' : 'is-placeholder'}`}>
@@ -88,7 +95,7 @@ export function MediaCard({
             <span className="media-kicker"><WandSparkles size={13} /> Instant format detection</span>
             <h2>Paste a YouTube link to begin.</h2>
             <p>AniDL will inspect available video qualities and audio formats without downloading anything first.</p>
-            <div className="placeholder-pills"><span>MP4</span><span>MP3</span><span>4K</span><span>Local</span></div>
+            <div className="placeholder-pills"><span>MP4</span><span>M4A</span><span>MOV</span><span>FLAC</span><span>Local</span></div>
           </div>
         )}
       </div>
@@ -105,7 +112,20 @@ export function MediaCard({
 
         {mode === 'video' ? (
           <>
-            <div className="format-select-display"><span>MP4</span><small>best compatible codec</small></div>
+            <div className="format-select-display"><span>{selectedVideoFormat.label}</span><small>{selectedVideoFormat.detail}</small></div>
+            <div className="format-choice-grid video-format-grid" aria-label="Video file type">
+              {VIDEO_FORMAT_OPTIONS.map(format => (
+                <button
+                  type="button"
+                  key={format.value}
+                  className={videoFormat === format.value ? 'is-selected' : ''}
+                  onClick={() => onVideoFormatChange(format.value)}
+                >
+                  <strong>{format.label}</strong>
+                  <small>{format.badge ?? format.detail}</small>
+                </button>
+              ))}
+            </div>
             <div className="quality-grid">
               {metadata?.qualities.map(option => (
                 <button
@@ -122,11 +142,13 @@ export function MediaCard({
           </>
         ) : (
           <>
-            <div className="format-select-display"><span>{audioFormat.toUpperCase()}</span><small>highest available bitrate</small></div>
-            <div className="audio-format-grid">
-              {(['mp3', 'm4a', 'opus'] as AudioFormat[]).map(format => (
-                <button type="button" key={format} className={audioFormat === format ? 'is-selected' : ''} onClick={() => onAudioFormatChange(format)}>
-                  {format === 'mp3' ? <Headphones size={14} /> : <Music2 size={14} />}{format.toUpperCase()}
+            <div className="format-select-display"><span>{selectedAudioFormat.label}</span><small>{selectedAudioFormat.detail}</small></div>
+            <div className="format-choice-grid audio-format-grid" aria-label="Audio file type">
+              {AUDIO_FORMAT_OPTIONS.map(format => (
+                <button type="button" key={format.value} className={audioFormat === format.value ? 'is-selected' : ''} onClick={() => onAudioFormatChange(format.value)}>
+                  {format.value === 'mp3' ? <Headphones size={14} /> : <Music2 size={14} />}
+                  <strong>{format.label}</strong>
+                  <small>{format.badge ?? format.detail}</small>
                 </button>
               ))}
             </div>

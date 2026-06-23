@@ -109,7 +109,8 @@ app.post('/api/downloads', async (req, res) => {
     url: String(body.url ?? ''),
     mode: body.mode === 'audio' ? 'audio' : 'video',
     quality: body.quality === 'best' ? 'best' : Number(body.quality ?? 1080),
-    audioFormat: body.audioFormat === 'm4a' || body.audioFormat === 'opus' ? body.audioFormat : 'mp3'
+    videoFormat: body.videoFormat ?? 'mp4',
+    audioFormat: body.audioFormat ?? 'mp3'
   });
   res.status(201).json(job);
 });

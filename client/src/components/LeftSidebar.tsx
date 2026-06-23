@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Clock3, DownloadCloud, FolderOpen, Music2, Trash2, Video } from 'lucide-react';
 import type { DownloadJob, HistoryItem } from '../types';
 import { formatBytes, qualityLabel, relativeTime } from '../format';
+import { outputFormatLabel } from '../output-formats';
 import { MediaThumb } from './MediaThumb';
 
 interface LeftSidebarProps {
@@ -14,8 +15,8 @@ interface LeftSidebarProps {
 const activeStatuses = new Set(['queued', 'downloading', 'processing', 'paused', 'failed']);
 
 function jobSubtitle(job: DownloadJob): string {
-  if (job.mode === 'audio') return `${job.audioFormat.toUpperCase()} • audio`;
-  return `${qualityLabel(job.quality)} • MP4`;
+  if (job.mode === 'audio') return `${outputFormatLabel(job.mode, job.videoFormat, job.audioFormat)} • audio`;
+  return `${qualityLabel(job.quality)} • ${outputFormatLabel(job.mode, job.videoFormat, job.audioFormat)}`;
 }
 
 function statusText(job: DownloadJob): string {
@@ -82,7 +83,7 @@ export function LeftSidebar({ jobs, history, onClearFinished, onClearHistory, on
                 <strong>{item.title}</strong>
                 <small>
                   {item.mode === 'audio' ? <Music2 size={11} /> : <Video size={11} />}
-                  {item.mode === 'audio' ? item.audioFormat.toUpperCase() : qualityLabel(item.quality)}
+                  {item.mode === 'audio' ? outputFormatLabel(item.mode, item.videoFormat, item.audioFormat) : `${qualityLabel(item.quality)} ${outputFormatLabel(item.mode, item.videoFormat, item.audioFormat)}`}
                   {item.bytes ? ` • ${formatBytes(item.bytes)}` : ''}
                 </small>
               </span>

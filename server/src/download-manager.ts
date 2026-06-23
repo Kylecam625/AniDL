@@ -7,6 +7,7 @@ import type { DownloadJob, DownloadRequest, HistoryItem, JobStatus } from './typ
 import type { Toolchain } from './toolchain.js';
 import type { YtDlpService } from './ytdlp.js';
 import { log } from './logger.js';
+import { buildFormatArgs, normalizeDownloadRequest } from './output-formats.js';
 import { clamp, ensureDirectory, newId, safeNumber, sanitizeError, splitLines, validateYouTubeUrl } from './utils.js';
 
 const TERMINAL_STATUSES = new Set<JobStatus>(['completed', 'failed', 'cancelled']);
@@ -71,12 +72,13 @@ export class DownloadManager extends EventEmitter {
   }
 
   async enqueue(input: DownloadRequest): Promise<DownloadJob> {
-    const request: DownloadRequest = {
+    const request = normalizeDownloadRequest({
       url: validateYouTubeUrl(input.url),
-      mode: input.mode === 'audio' ? 'audio' : 'video',
-      quality: input.quality === 'best' ? 'best' : Math.max(144, Math.round(Number(input.quality))),
-      audioFormat: ['mp3', 'm4a', 'opus'].includes(input.audioFormat) ? input.audioFormat : 'mp3'
-    };
+      mode: input.mode,
+      quality: input.quality,
+      videoFormat: input.videoFormat,
+      audioFormat: input.audioFormat
+    });
 
     const metadata = await this.ytDlp.analyze(request.url);
     if (request.mode === 'video' && request.quality !== 'best' && !metadata.qualities.some(item => item.height === request.quality)) {
@@ -94,6 +96,7 @@ export class DownloadManager extends EventEmitter {
       thumbnail: metadata.thumbnail,
       mode: request.mode,
       quality: request.quality,
+      videoFormat: request.videoFormat,
       audioFormat: request.audioFormat,
       status: 'queued',
       progress: 0,
@@ -240,24 +243,7 @@ export class DownloadManager extends EventEmitter {
 
     if (settings.embedMetadata) args.push('--embed-metadata', '--embed-chapters');
 
-    if (job.mode === 'audio') {
-      args.push(
-        '--format', 'ba[ext=m4a]/ba/b',
-        '--extract-audio',
-        '--audio-format', job.audioFormat,
-        '--audio-quality', '0'
-      );
-    } else {
-      const cap = job.quality === 'best' ? '' : `[height<=${job.quality}]`;
-      const selector = job.quality === 'best'
-        ? 'bv*[ext=mp4]+ba[ext=m4a]/bv*+ba/b[ext=mp4]/b'
-        : `bv*${cap}[ext=mp4]+ba[ext=m4a]/bv*${cap}+ba/b${cap}[ext=mp4]/b${cap}`;
-      args.push(
-        '--format', selector,
-        '--merge-output-format', 'mp4',
-        '--remux-video', 'mp4'
-      );
-    }
+    args.push(...buildFormatArgs(job));
 
     args.push(job.url);
     return args;
@@ -397,6 +383,7 @@ export class DownloadManager extends EventEmitter {
           thumbnail: job.thumbnail,
           mode: job.mode,
           quality: job.quality,
+          videoFormat: job.videoFormat,
           audioFormat: job.audioFormat,
           filePath,
           bytes: (job.totalBytes ?? job.downloadedBytes) || null,
