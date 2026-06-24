@@ -12,6 +12,8 @@ import { MetricsSampler, openPath } from './system.js';
 import { DIST_CLIENT_DIR, LOG_FILE } from './paths.js';
 import { ensureDirectory, sanitizeError } from './utils.js';
 import { log, readLogTail } from './logger.js';
+import { registerMediaRoutes } from './media-stream.js';
+import { CaptionCache, CaptionService, registerCaptionRoutes } from './captions.js';
 import type { AppSnapshot, DownloadRequest, Settings, SystemMetrics } from './types.js';
 
 const API_PORT = Number(process.env.ANIDL_PORT ?? 4318);
@@ -42,6 +44,11 @@ await ensureDirectory(store.settings.downloadDirectory);
 const toolchain = new Toolchain();
 const ytDlp = new YtDlpService(toolchain);
 const downloads = new DownloadManager(store, toolchain, ytDlp);
+const captions = new CaptionService({
+  store,
+  cache: new CaptionCache(),
+  ffmpegPath: () => toolchain.getFfmpegPath()
+});
 const metricsSampler = new MetricsSampler(downloads);
 let latestMetrics: SystemMetrics = metricsSampler.sample();
 
@@ -136,6 +143,9 @@ app.delete('/api/history', async (_req, res) => {
   res.status(204).end();
 });
 
+registerMediaRoutes(app, store);
+registerCaptionRoutes(app, captions);
+
 app.get('/api/settings', (_req, res) => res.json(store.settings));
 app.patch('/api/settings', async (req, res) => {
   const settings = await store.updateSettings(req.body as Partial<Settings>);
@@ -214,6 +224,7 @@ wss.on('connection', async socket => {
 
 downloads.on('change', jobs => broadcast('jobs', jobs));
 downloads.on('history', history => broadcast('history', history));
+captions.on('status', status => broadcast('captions', status));
 
 const metricTimer = setInterval(() => {
   latestMetrics = metricsSampler.sample();

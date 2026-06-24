@@ -8,6 +8,7 @@ import { deriveVisualState, selectVisualJob } from './app/deriveVisualState';
 import type {
   AppSnapshot,
   AudioFormat,
+  CaptionStatus,
   DownloadJob,
   DownloadMode,
   HistoryItem,
@@ -26,9 +27,15 @@ import { MediaCard } from './components/MediaCard';
 import { DownloadPanel } from './components/DownloadPanel';
 import { SettingsPanel } from './components/SettingsPanel';
 import { StatusBar } from './components/StatusBar';
+import { TheaterMode } from './components/TheaterMode';
 import { Toasts } from './components/Toasts';
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+type AppView = 'download' | 'theater';
+
+function viewFromHash(): AppView {
+  return window.location.hash.startsWith('#theater') ? 'theater' : 'download';
+}
 
 export default function App() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -40,6 +47,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [health, setHealth] = useState<ToolHealth | null>(null);
   const [metrics, setMetrics] = useState<SystemMetrics | null>(null);
+  const [captionStatuses, setCaptionStatuses] = useState<Record<string, CaptionStatus>>({});
   const [cpuHistory, setCpuHistory] = useState<number[]>([0]);
   const [speedHistory, setSpeedHistory] = useState<number[]>([0]);
   const [diskHistory, setDiskHistory] = useState<number[]>([0]);
@@ -55,6 +63,8 @@ export default function App() {
   const [queueOpen, setQueueOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [systemTrayOpen, setSystemTrayOpen] = useState(false);
+  const [view, setView] = useState<AppView>(viewFromHash);
+  const [theaterItemId, setTheaterItemId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const { preferences, reducedMotion, updatePreferences } = useMotionPreferences();
 
@@ -89,6 +99,10 @@ export default function App() {
     else if (type === 'settings') setSettings(payload as Settings);
     else if (type === 'health') setHealth(payload as ToolHealth);
     else if (type === 'metrics') applyMetrics(payload as SystemMetrics);
+    else if (type === 'captions') {
+      const status = payload as CaptionStatus;
+      setCaptionStatuses(current => ({ ...current, [status.id]: status }));
+    }
   });
 
   useEffect(() => {
@@ -114,6 +128,20 @@ export default function App() {
     return () => { cancelled = true; };
   }, [applySnapshot, pushToast]);
 
+  useEffect(() => {
+    const onHashChange = () => {
+      const nextView = viewFromHash();
+      setView(nextView);
+      if (nextView === 'theater') {
+        setQueueOpen(false);
+        setHistoryOpen(false);
+        setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const selectedJob = useMemo(() => selectVisualJob(jobs), [jobs]);
   const visualState = useMemo(() => deriveVisualState({ analyzing, metadata, selectedJob }), [analyzing, metadata, selectedJob]);
   const activeQueueCount = useMemo(() => jobs.filter(job => ['queued', 'downloading', 'processing', 'paused', 'failed'].includes(job.status)).length, [jobs]);
@@ -134,6 +162,20 @@ export default function App() {
     setSettingsOpen(false);
     restoreFocus();
   }, []);
+
+  const changeView = useCallback((nextView: AppView) => {
+    setView(nextView);
+    setQueueOpen(false);
+    setHistoryOpen(false);
+    setSettingsOpen(false);
+    const nextHash = nextView === 'theater' ? '#theater' : '#download';
+    if (window.location.hash !== nextHash) window.location.hash = nextHash;
+  }, []);
+
+  const openTheater = useCallback((itemId: string | null = null) => {
+    setTheaterItemId(itemId);
+    changeView('theater');
+  }, [changeView]);
 
   const openQueue = useCallback(() => {
     rememberFocus();
@@ -274,7 +316,7 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      className={`app-root ${booted ? 'is-booted' : 'is-booting'}`}
+      className={`app-root ${booted ? 'is-booted' : 'is-booting'} ${view === 'theater' ? 'is-theater' : 'is-downloader'}`}
       data-visual-state={visualState}
       data-effects={preferences.effectsLevel}
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
@@ -288,76 +330,91 @@ export default function App() {
         visualState={visualState}
         queueCount={activeQueueCount}
         historyCount={history.length}
+        activeView={view}
+        libraryCount={history.length}
+        onViewChange={nextView => nextView === 'theater' ? openTheater() : changeView('download')}
         onOpenQueue={openQueue}
         onOpenHistory={openHistory}
         onOpenSettings={openSettings}
       />
 
-      <div className="app-layout">
-        <NavigationRail
-          queueCount={activeQueueCount}
-          historyCount={history.length}
-          onOpenQueue={openQueue}
-          onOpenHistory={openHistory}
-          onOpenFolder={() => void openDownloads()}
-          onOpenSettings={openSettings}
+      {view === 'theater' ? (
+        <TheaterMode
+          history={history}
+          initialItemId={theaterItemId}
+          onBack={() => changeView('download')}
+          onOpenFile={filePath => void openFile(filePath)}
+          onOpenDownloads={() => void openDownloads()}
+          captionStatuses={captionStatuses}
         />
-
-        <main className="workspace">
-          <Hero
-            url={url}
-            analyzing={analyzing}
-            ready={Boolean(health?.ready)}
-            metadata={metadata}
-            mode={mode}
-            visualState={visualState}
-            activeProgress={selectedJob?.progress ?? 0}
-            activity={activity}
-            reducedMotion={reducedMotion}
-            onUrlChange={setUrl}
-            onAnalyze={() => void analyze()}
-            onPaste={() => void pasteUrl()}
+      ) : (
+        <div className="app-layout">
+          <NavigationRail
+            queueCount={activeQueueCount}
+            historyCount={history.length}
+            onOpenQueue={openQueue}
+            onOpenHistory={openHistory}
+            onOpenFolder={() => void openDownloads()}
+            onOpenSettings={openSettings}
+            onOpenTheater={() => openTheater()}
           />
-          {metadata && (
-            <MediaCard
+
+          <main className="workspace">
+            <Hero
+              url={url}
+              analyzing={analyzing}
+              ready={Boolean(health?.ready)}
               metadata={metadata}
               mode={mode}
-              quality={quality}
-              videoFormat={videoFormat}
-              audioFormat={audioFormat}
-              downloading={queuing}
-              toolsReady={Boolean(health?.ready)}
+              visualState={visualState}
+              activeProgress={selectedJob?.progress ?? 0}
+              activity={activity}
               reducedMotion={reducedMotion}
-              onModeChange={setMode}
-              onQualityChange={setQuality}
-              onVideoFormatChange={setVideoFormat}
-              onAudioFormatChange={setAudioFormat}
-              onDownload={() => void startDownload()}
+              onUrlChange={setUrl}
+              onAnalyze={() => void analyze()}
+              onPaste={() => void pasteUrl()}
             />
-          )}
-          <DownloadPanel
-            job={selectedJob}
-            onPause={id => void runJobAction('pause', id)}
-            onResume={id => void runJobAction('resume', id)}
-            onCancel={id => void runJobAction('cancel', id)}
-            onOpenFile={filePath => void openFile(filePath)}
-          />
-          <StatusBar
-            metrics={metrics}
-            health={health}
-            settings={settings}
-            socketState={socketState}
-            visualState={visualState}
-            expanded={systemTrayOpen || !preferences.compactTelemetry}
-            cpuHistory={cpuHistory}
-            speedHistory={speedHistory}
-            diskHistory={diskHistory}
-            onToggle={() => setSystemTrayOpen(value => !value)}
-            onOpenFolder={() => void openDownloads()}
-            onOpenLogs={() => void openLogs()}
-          />
-        </main>
-      </div>
+            {metadata && (
+              <MediaCard
+                metadata={metadata}
+                mode={mode}
+                quality={quality}
+                videoFormat={videoFormat}
+                audioFormat={audioFormat}
+                downloading={queuing}
+                toolsReady={Boolean(health?.ready)}
+                reducedMotion={reducedMotion}
+                onModeChange={setMode}
+                onQualityChange={setQuality}
+                onVideoFormatChange={setVideoFormat}
+                onAudioFormatChange={setAudioFormat}
+                onDownload={() => void startDownload()}
+              />
+            )}
+            <DownloadPanel
+              job={selectedJob}
+              onPause={id => void runJobAction('pause', id)}
+              onResume={id => void runJobAction('resume', id)}
+              onCancel={id => void runJobAction('cancel', id)}
+              onOpenFile={filePath => void openFile(filePath)}
+            />
+            <StatusBar
+              metrics={metrics}
+              health={health}
+              settings={settings}
+              socketState={socketState}
+              visualState={visualState}
+              expanded={systemTrayOpen || !preferences.compactTelemetry}
+              cpuHistory={cpuHistory}
+              speedHistory={speedHistory}
+              diskHistory={diskHistory}
+              onToggle={() => setSystemTrayOpen(value => !value)}
+              onOpenFolder={() => void openDownloads()}
+              onOpenLogs={() => void openLogs()}
+            />
+          </main>
+        </div>
+      )}
 
       <QueueDrawer
         open={queueOpen}
@@ -375,6 +432,7 @@ export default function App() {
         onClearHistory={() => void clearHistory()}
         onOpenFile={filePath => void openFile(filePath)}
         onOpenFolder={() => void openDownloads()}
+        onPlayMedia={id => openTheater(id)}
       />
       <SettingsPanel
         settings={settings}

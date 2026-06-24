@@ -285,6 +285,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   transition: transform var(--motion-fast) var(--ease-out), border-color var(--motion-fast), background var(--motion-fast);
 }
 .command-button:hover { transform: translateY(-1px); border-color: var(--state-border); background: var(--state-soft); }
+.command-button.is-active { border-color: var(--state-border); background: var(--state-soft); color: var(--text-1); }
 .command-button span { font-size: 13px; color: var(--text-2); }
 .command-button b {
   min-width: 22px;
@@ -1172,6 +1173,12 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 .queue-row-copy,
 .history-row-copy { min-width: 0; }
+.history-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
 .queue-row-copy strong,
 .history-row-copy strong {
   display: block;
@@ -1609,11 +1616,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .queue-row .media-thumb,
   .history-row .media-thumb { width: 76px; }
   .queue-row-actions,
-  .history-row button {
+  .history-row-actions {
     grid-column: 1 / -1;
     flex-direction: row;
   }
-  .history-row button { width: 100%; }
+  .history-row-actions button { flex: 1; width: 100%; }
   .toast-viewport {
     left: var(--space-3);
     right: var(--space-3);

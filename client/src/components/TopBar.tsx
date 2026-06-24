@@ -1,8 +1,10 @@
-import { CheckCircle2, Clock3, History, ListVideo, Settings2, ShieldCheck, Wifi, WifiOff } from 'lucide-react';
+import { CheckCircle2, Clapperboard, Clock3, History, ListVideo, Settings2, ShieldCheck, Wifi, WifiOff } from 'lucide-react';
 import type { SocketState } from '../hooks/useSocket';
 import type { Settings, SystemMetrics, ToolHealth } from '../types';
 import type { VisualState } from '../app/deriveVisualState';
 import { formatSpeed } from '../format';
+
+type AppView = 'download' | 'theater';
 
 interface TopBarProps {
   health: ToolHealth | null;
@@ -12,6 +14,9 @@ interface TopBarProps {
   visualState: VisualState;
   queueCount: number;
   historyCount: number;
+  activeView: AppView;
+  libraryCount: number;
+  onViewChange: (view: AppView) => void;
   onOpenQueue: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
@@ -43,6 +48,9 @@ export function TopBar({
   visualState,
   queueCount,
   historyCount,
+  activeView,
+  libraryCount,
+  onViewChange,
   onOpenQueue,
   onOpenHistory,
   onOpenSettings
@@ -82,6 +90,19 @@ export function TopBar({
           <History size={17} />
           <span>History</span>
           {historyCount > 0 && <b>{historyCount}</b>}
+        </button>
+        <button
+          type="button"
+          className={`command-button ${activeView === 'theater' ? 'is-active' : ''}`}
+          onClick={() => onViewChange(activeView === 'theater' ? 'download' : 'theater')}
+          aria-label={activeView === 'theater'
+            ? 'Return to downloader'
+            : `Open theater, ${libraryCount} saved media item${libraryCount === 1 ? '' : 's'}`}
+          aria-current={activeView === 'theater' ? 'page' : undefined}
+        >
+          <Clapperboard size={17} />
+          <span>{activeView === 'theater' ? 'Downloader' : 'Theater'}</span>
+          {libraryCount > 0 && <b>{libraryCount}</b>}
         </button>
         <button type="button" className="command-button" onClick={onOpenSettings} aria-label="Open settings">
           <Settings2 size={17} />

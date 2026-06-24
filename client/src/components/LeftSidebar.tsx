@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Check,
+  Clapperboard,
   Clock3,
   DownloadCloud,
   FolderOpen,
@@ -27,6 +28,7 @@ interface RailProps {
   onOpenHistory: () => void;
   onOpenFolder: () => void;
   onOpenSettings: () => void;
+  onOpenTheater: () => void;
 }
 
 interface QueueDrawerProps {
@@ -46,6 +48,7 @@ interface HistoryDrawerProps {
   onClearHistory: () => void;
   onOpenFile: (path: string) => void;
   onOpenFolder: () => void;
+  onPlayMedia: (id: string) => void;
 }
 
 const activeStatuses = new Set(['downloading', 'processing', 'paused']);
@@ -105,7 +108,7 @@ function QueueRow({
   );
 }
 
-export function NavigationRail({ queueCount, historyCount, onOpenQueue, onOpenHistory, onOpenFolder, onOpenSettings }: RailProps) {
+export function NavigationRail({ queueCount, historyCount, onOpenQueue, onOpenHistory, onOpenFolder, onOpenSettings, onOpenTheater }: RailProps) {
   return (
     <aside className="command-rail" aria-label="Quick actions">
       <button type="button" onClick={onOpenQueue} aria-label={`Open queue, ${queueCount} active`}>
@@ -114,6 +117,10 @@ export function NavigationRail({ queueCount, historyCount, onOpenQueue, onOpenHi
       </button>
       <button type="button" onClick={onOpenHistory} aria-label={`Open history, ${historyCount} saved`}>
         <History size={20} />
+        {historyCount > 0 && <span>{historyCount}</span>}
+      </button>
+      <button type="button" onClick={onOpenTheater} aria-label={`Open theater, ${historyCount} saved media item${historyCount === 1 ? '' : 's'}`}>
+        <Clapperboard size={20} />
         {historyCount > 0 && <span>{historyCount}</span>}
       </button>
       <button type="button" onClick={onOpenFolder} aria-label="Open download folder"><FolderOpen size={20} /></button>
@@ -184,7 +191,7 @@ function DrawerSection({
   );
 }
 
-export function HistoryDrawer({ open, history, onClose, onClearHistory, onOpenFile, onOpenFolder }: HistoryDrawerProps) {
+export function HistoryDrawer({ open, history, onClose, onClearHistory, onOpenFile, onOpenFolder, onPlayMedia }: HistoryDrawerProps) {
   const clear = () => {
     if (history.length === 0) return;
     if (window.confirm('Clear all saved AniDL history? Files on disk will not be deleted.')) onClearHistory();
@@ -223,7 +230,10 @@ export function HistoryDrawer({ open, history, onClose, onClearHistory, onOpenFi
                 </span>
                 <em>{relativeTime(item.completedAt)}</em>
               </div>
-              <button type="button" onClick={() => onOpenFile(item.filePath)}><FolderOpen size={16} /> Reveal</button>
+              <div className="history-row-actions">
+                <button type="button" onClick={() => onPlayMedia(item.id)}><Play size={16} fill="currentColor" /> Theater</button>
+                <button type="button" onClick={() => onOpenFile(item.filePath)}><FolderOpen size={16} /> Reveal</button>
+              </div>
             </article>
           ))}
         </div>

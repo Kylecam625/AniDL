@@ -1,4 +1,14 @@
-import type { AppSnapshot, AudioFormat, DownloadJob, DownloadMode, MediaMetadata, Settings, ToolHealth, VideoFormat } from './types';
+import type {
+  AppSnapshot,
+  AudioFormat,
+  CaptionStatus,
+  DownloadJob,
+  DownloadMode,
+  MediaMetadata,
+  Settings,
+  ToolHealth,
+  VideoFormat
+} from './types';
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(url, {
@@ -35,6 +45,9 @@ export const api = {
   cancel: (id: string) => request<DownloadJob>(`/api/downloads/${id}/cancel`, { method: 'POST' }),
   clearFinished: () => request<void>('/api/downloads/finished', { method: 'DELETE' }),
   clearHistory: () => request<void>('/api/history', { method: 'DELETE' }),
+  captionStatus: (id: string) => request<CaptionStatus>(`/api/captions/${id}`),
+  generateCaptions: (id: string) => request<CaptionStatus>(`/api/captions/${id}`, { method: 'POST' }),
+  clearCaptions: (id: string) => request<CaptionStatus>(`/api/captions/${id}`, { method: 'DELETE' }),
   updateSettings: (patch: Partial<Settings>) => request<Settings>('/api/settings', {
     method: 'PATCH',
     body: JSON.stringify(patch)
