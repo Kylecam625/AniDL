@@ -1,19 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { animate } from 'animejs';
-import { BadgeCheck, CalendarDays, Download, Headphones, LoaderCircle, Music2, Play, Video, WandSparkles } from 'lucide-react';
+import { BadgeCheck, CalendarDays, Check, Download, Headphones, LoaderCircle, Music2, ShieldCheck, Video, WandSparkles } from 'lucide-react';
 import type { AudioFormat, DownloadMode, MediaMetadata, VideoFormat } from '../types';
-import { compactNumber, formatBytes, formatDuration } from '../format';
+import { compactNumber, formatBytes, formatDuration, qualityLabel } from '../format';
 import { AUDIO_FORMAT_OPTIONS, VIDEO_FORMAT_OPTIONS } from '../output-formats';
 import { MediaThumb } from './MediaThumb';
 
 interface MediaCardProps {
-  metadata: MediaMetadata | null;
+  metadata: MediaMetadata;
   mode: DownloadMode;
   quality: number | 'best';
   videoFormat: VideoFormat;
   audioFormat: AudioFormat;
   downloading: boolean;
   toolsReady: boolean;
+  reducedMotion: boolean;
   onModeChange: (mode: DownloadMode) => void;
   onQualityChange: (quality: number | 'best') => void;
   onVideoFormatChange: (format: VideoFormat) => void;
@@ -29,6 +30,7 @@ export function MediaCard({
   audioFormat,
   downloading,
   toolsReady,
+  reducedMotion,
   onModeChange,
   onQualityChange,
   onVideoFormatChange,
@@ -38,76 +40,76 @@ export function MediaCard({
   const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!metadata || !cardRef.current || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!cardRef.current || reducedMotion) return;
     animate(cardRef.current, {
       opacity: [0.35, 1],
-      y: [12, 0],
+      y: [14, 0],
       scale: [0.99, 1],
-      duration: 600,
+      duration: 520,
       ease: 'out(4)'
     });
-  }, [metadata?.id]);
+  }, [metadata.id, reducedMotion]);
 
   const selectedEstimate = mode === 'audio'
-    ? metadata?.estimatedAudioBytes
+    ? metadata.estimatedAudioBytes
     : quality === 'best'
-      ? metadata?.qualities.at(-1)?.estimatedBytes
-      : metadata?.qualities.find(item => item.height === quality)?.estimatedBytes;
+      ? metadata.qualities.at(-1)?.estimatedBytes
+      : metadata.qualities.find(item => item.height === quality)?.estimatedBytes;
   const selectedVideoFormat = VIDEO_FORMAT_OPTIONS.find(option => option.value === videoFormat) ?? VIDEO_FORMAT_OPTIONS[0];
   const selectedAudioFormat = AUDIO_FORMAT_OPTIONS.find(option => option.value === audioFormat) ?? AUDIO_FORMAT_OPTIONS[0];
+  const actionLabel = mode === 'audio' ? `Download ${selectedAudioFormat.label}` : 'Download video';
+  const summary = mode === 'audio'
+    ? `${selectedAudioFormat.label} • audio • ${formatBytes(selectedEstimate)}`
+    : `${selectedVideoFormat.label} • ${qualityLabel(quality)} • ${formatBytes(selectedEstimate)}`;
 
   return (
-    <section ref={cardRef} className={`main-card media-card ${metadata ? 'has-media' : 'is-placeholder'}`}>
-      <div className="media-preview-column">
-        <div className="preview-frame">
-          <MediaThumb src={metadata?.thumbnail} alt={metadata?.title ?? 'Video preview placeholder'} />
-          {metadata ? (
-            <>
-              <span className="duration-badge">{formatDuration(metadata.durationSeconds)}</span>
-              <span className="preview-play"><Play size={18} fill="currentColor" /></span>
-            </>
-          ) : <div className="preview-scan-line" />}
+    <section ref={cardRef} className={`media-card stage-surface mode-${mode}`} aria-labelledby="media-inspector-title">
+      <div className="media-inspector">
+        <div className="poster-shell">
+          <MediaThumb src={metadata.thumbnail} alt="" className="poster-ambience" loading="eager" priority />
+          <div className="preview-frame">
+            <MediaThumb src={metadata.thumbnail} alt={`${metadata.title} thumbnail`} loading="eager" priority />
+            <span className="duration-badge">{formatDuration(metadata.durationSeconds)}</span>
+          </div>
+        </div>
+        <div className="media-details">
+          <span className="media-kicker"><WandSparkles size={14} /> Ready to download</span>
+          <h2 id="media-inspector-title">{metadata.title}</h2>
+          <div className="channel-row">
+            <span className="avatar-dot">{metadata.channel.slice(0, 1).toUpperCase()}</span>
+            <span>{metadata.channel}</span>
+            {metadata.channelVerified && <BadgeCheck size={16} className="verified-icon" />}
+          </div>
+          <div className="media-meta-line">
+            <span>{compactNumber(metadata.viewCount)} views</span>
+            <i />
+            <span><CalendarDays size={14} /> {metadata.uploadDate ?? 'Date unavailable'}</span>
+            {metadata.isLive && <><i /><span>Live source</span></>}
+          </div>
+          <p>{metadata.description ? metadata.description.slice(0, 170) : 'No description available.'}</p>
+          <div className="media-stat-grid">
+            <div><strong>{formatDuration(metadata.durationSeconds)}</strong><span>Duration</span></div>
+            <div><strong>{metadata.qualities.length}</strong><span>Video qualities</span></div>
+            <div><strong>{formatBytes(metadata.estimatedAudioBytes)}</strong><span>Audio estimate</span></div>
+          </div>
         </div>
       </div>
 
-      <div className="media-details">
-        {metadata ? (
-          <>
-            <span className="media-kicker"><WandSparkles size={13} /> Ready to download</span>
-            <h2>{metadata.title}</h2>
-            <div className="channel-row">
-              <span className="avatar-dot">{metadata.channel.slice(0, 1).toUpperCase()}</span>
-              <span>{metadata.channel}</span>
-              {metadata.channelVerified && <BadgeCheck size={15} className="verified-icon" />}
-            </div>
-            <div className="media-meta-line">
-              <span>{compactNumber(metadata.viewCount)} views</span>
-              <i />
-              <span><CalendarDays size={12} /> {metadata.uploadDate ?? 'Date unavailable'}</span>
-            </div>
-            <div className="media-stat-grid">
-              <div><strong>{formatDuration(metadata.durationSeconds)}</strong><span>Duration</span></div>
-              <div><strong>{compactNumber(metadata.viewCount)}</strong><span>Views</span></div>
-            </div>
-          </>
-        ) : (
-          <div className="placeholder-copy">
-            <span className="media-kicker"><WandSparkles size={13} /> Instant format detection</span>
-            <h2>Paste a YouTube link to begin.</h2>
-            <p>AniDL will inspect available video qualities and audio formats without downloading anything first.</p>
-            <div className="placeholder-pills"><span>MP4</span><span>M4A</span><span>MOV</span><span>FLAC</span><span>Local</span></div>
-          </div>
-        )}
-      </div>
+      <div className="output-configurator" aria-label="Output configuration">
+        <div className="mode-tabs" role="group" aria-label="Output mode">
+          <button type="button" aria-pressed={mode === 'video'} className={mode === 'video' ? 'is-active' : ''} onClick={() => onModeChange('video')}>
+            <Video size={16} /> Video
+          </button>
+          <button type="button" aria-pressed={mode === 'audio'} className={mode === 'audio' ? 'is-active' : ''} onClick={() => onModeChange('audio')}>
+            <Music2 size={16} /> Audio
+          </button>
+        </div>
 
-      <div className="format-panel">
-        <div className="mode-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'video'} className={mode === 'video' ? 'is-active' : ''} onClick={() => onModeChange('video')}>
-            <Video size={15} /> Video
-          </button>
-          <button type="button" role="tab" aria-selected={mode === 'audio'} className={mode === 'audio' ? 'is-active' : ''} onClick={() => onModeChange('audio')}>
-            <Music2 size={15} /> Audio
-          </button>
+        <div className="preset-row" role="group" aria-label="Quick presets">
+          <button type="button" onClick={() => { onModeChange('video'); onQualityChange('best'); onVideoFormatChange('mp4'); }}>Best video</button>
+          <button type="button" onClick={() => { onModeChange('video'); onQualityChange(metadata.qualities.find(item => item.height === 1080)?.height ?? metadata.qualities.at(-1)?.height ?? 'best'); onVideoFormatChange('mp4'); }}>1080p MP4</button>
+          <button type="button" onClick={() => { onModeChange('audio'); onAudioFormatChange('mp3'); }}>MP3 audio</button>
+          <button type="button" onClick={() => { onModeChange('audio'); onAudioFormatChange('flac'); }}>Lossless</button>
         </div>
 
         {mode === 'video' ? (
@@ -119,25 +121,32 @@ export function MediaCard({
                   type="button"
                   key={format.value}
                   className={videoFormat === format.value ? 'is-selected' : ''}
+                  aria-pressed={videoFormat === format.value}
                   onClick={() => onVideoFormatChange(format.value)}
                 >
+                  {videoFormat === format.value && <Check size={14} />}
                   <strong>{format.label}</strong>
                   <small>{format.badge ?? format.detail}</small>
                 </button>
               ))}
             </div>
-            <div className="quality-grid">
-              {metadata?.qualities.map(option => (
+            <div className="quality-grid" aria-label="Video quality">
+              {metadata.qualities.map(option => (
                 <button
                   type="button"
                   key={option.height}
                   className={quality === option.height ? 'is-selected' : ''}
+                  aria-pressed={quality === option.height}
                   onClick={() => onQualityChange(option.height)}
                 >
-                  {option.label}{option.hdr && <small>HDR</small>}
+                  <strong>{option.label}</strong>
+                  <small>{option.fps ? `${option.fps}fps` : 'standard'}{option.hdr ? ' • HDR' : ''}</small>
                 </button>
-              )) ?? [360, 720, 1080, 1440, 2160].map(item => <button type="button" key={item} disabled>{item >= 2160 ? '4K' : `${item}p`}</button>)}
-              {metadata && <button type="button" className={quality === 'best' ? 'is-selected' : ''} onClick={() => onQualityChange('best')}>Best</button>}
+              ))}
+              <button type="button" className={quality === 'best' ? 'is-selected' : ''} aria-pressed={quality === 'best'} onClick={() => onQualityChange('best')}>
+                <strong>Best</strong>
+                <small>highest available</small>
+              </button>
             </div>
           </>
         ) : (
@@ -145,8 +154,14 @@ export function MediaCard({
             <div className="format-select-display"><span>{selectedAudioFormat.label}</span><small>{selectedAudioFormat.detail}</small></div>
             <div className="format-choice-grid audio-format-grid" aria-label="Audio file type">
               {AUDIO_FORMAT_OPTIONS.map(format => (
-                <button type="button" key={format.value} className={audioFormat === format.value ? 'is-selected' : ''} onClick={() => onAudioFormatChange(format.value)}>
-                  {format.value === 'mp3' ? <Headphones size={14} /> : <Music2 size={14} />}
+                <button
+                  type="button"
+                  key={format.value}
+                  className={audioFormat === format.value ? 'is-selected' : ''}
+                  aria-pressed={audioFormat === format.value}
+                  onClick={() => onAudioFormatChange(format.value)}
+                >
+                  {format.value === 'mp3' ? <Headphones size={16} /> : <Music2 size={16} />}
                   <strong>{format.label}</strong>
                   <small>{format.badge ?? format.detail}</small>
                 </button>
@@ -155,10 +170,13 @@ export function MediaCard({
           </>
         )}
 
-        <div className="estimate-row"><span>Estimated size</span><strong>{formatBytes(selectedEstimate)}</strong></div>
-        <button type="button" className="download-now-button" disabled={!metadata || downloading || !toolsReady} onClick={onDownload}>
-          {downloading ? <LoaderCircle className="spin" size={17} /> : <Download size={17} />}
-          {downloading ? 'Adding to queue' : 'Start download'}
+        <div className="download-summary">
+          <span><ShieldCheck size={15} /> Responsible local save</span>
+          <strong>{summary}</strong>
+        </div>
+        <button type="button" className="download-now-button" disabled={downloading || !toolsReady} onClick={onDownload}>
+          {downloading ? <LoaderCircle className="spin" size={18} /> : <Download size={18} />}
+          {downloading ? 'Adding to queue' : actionLabel}
         </button>
         <small className="permission-note">Only download media you own or have permission to save.</small>
       </div>

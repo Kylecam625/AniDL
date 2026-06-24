@@ -20,4 +20,5 @@ export const DIST_CLIENT_DIR = path.join(ROOT_DIR, 'dist', 'client');
 export const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 export const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
 export const LOG_FILE = path.join(DATA_DIR, 'anidl.log');
+export const CAPTIONS_DIR = path.join(DATA_DIR, 'captions');
 export const LOCAL_YTDLP_PATH = path.join(TOOLS_DIR, process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');

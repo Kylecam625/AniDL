@@ -75,6 +75,47 @@ export interface HistoryItem {
   completedAt: string;
 }
 
+export interface CaptionWord {
+  text: string;
+  start: number;
+  end: number;
+}
+
+export interface CaptionSegment {
+  id: number;
+  start: number;
+  end: number;
+  text: string;
+  words: CaptionWord[];
+}
+
+export interface CaptionSource {
+  filePath: string;
+  size: number;
+  mtimeMs: number;
+}
+
+export interface CaptionTrack {
+  id: string;
+  historyId: string;
+  model: 'whisper-1';
+  generatedAt: string;
+  durationSeconds: number;
+  language?: string;
+  text: string;
+  segments: CaptionSegment[];
+  words: CaptionWord[];
+  source: CaptionSource;
+}
+
+export interface CaptionStatus {
+  id: string;
+  status: 'missing' | 'generating' | 'ready' | 'failed';
+  progress?: number;
+  error?: string;
+  track?: CaptionTrack;
+}
+
 export interface Settings {
   downloadDirectory: string;
   highSpeed: boolean;
